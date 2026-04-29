@@ -11,11 +11,11 @@
     width: 100vw;
     height: 100vh;
     overflow: hidden;
-    background: radial-gradient(circle at center, rgba(8,18,38,0.18) 0%, rgba(0,0,0,0) 70%);
+    background: transparent;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: "Inter", "Segoe UI", Arial, sans-serif;
+    font-family: Arial, sans-serif;
   }
 
   .globe-wrapper {
@@ -25,7 +25,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    filter: drop-shadow(0 0 28px rgba(0, 180, 255, 0.12));
   }
 
   canvas {
@@ -41,21 +40,19 @@
     top: 0;
     left: 0;
     padding: 8px 14px;
-    font-size: 14px;
-    font-weight: 500;
-    letter-spacing: 0.4px;
-    color: #dff6ff;
-    background: linear-gradient(135deg, rgba(8,22,40,0.92), rgba(6,14,28,0.82));
-    border: 1px solid rgba(90, 220, 255, 0.45);
-    border-radius: 12px;
+    font-size: 15px;
+    color: #ffffff;
+    background: rgba(8, 22, 40, 0.88);
+    border: 1px solid rgba(70, 180, 255, 0.55);
+    border-radius: 10px;
     box-shadow:
-      0 0 18px rgba(0, 200, 255, 0.18),
-      inset 0 0 16px rgba(0, 140, 255, 0.08);
+      0 0 12px rgba(0, 180, 255, 0.25),
+      inset 0 0 12px rgba(0, 140, 255, 0.08);
     white-space: nowrap;
     pointer-events: none;
     opacity: 0;
     transform: translate(-50%, -120%);
-    backdrop-filter: blur(10px);
+    backdrop-filter: blur(8px);
   }
 </style>
 </head>
@@ -108,11 +105,8 @@ function init() {
   controls.enablePan = false;
   controls.enableZoom = false;
   controls.enableDamping = true;
-  controls.dampingFactor = 0.045;      // 更顺滑
-  controls.rotateSpeed = 0.35;
   controls.autoRotate = true;
-  controls.autoRotateSpeed = 0.32;     // 更柔和
-  controls.enableRotate = true;
+  controls.autoRotateSpeed = 0.45;
   controls.minPolarAngle = Math.PI / 2;
   controls.maxPolarAngle = Math.PI / 2;
 
@@ -133,7 +127,7 @@ function createGlobe() {
   mapMaterial = new THREE.ShaderMaterial({
     uniforms: {
       u_map_tex: { value: texture },
-      u_dot_size: { value: 8.0 },
+      u_dot_size: { value: 9.0 },   // 点缩小
       u_pointer: { value: new THREE.Vector3(0, 0, 1) },
       u_time_since_click: { value: 0 }
     },
@@ -155,11 +149,11 @@ function createGlobe() {
 
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         vOpacity = (1. / length(mvPosition.xyz) - .7);
-        vOpacity = clamp(vOpacity, .1, 1.0);
+        vOpacity = clamp(vOpacity, .12, 1.0);
 
         float t = u_time_since_click - .1;
         t = max(0., t);
-        float max_amp = .12;
+        float max_amp = .15;
         float dist = 1. - .5 * length(position - u_pointer);
         float damping = 1. / (1. + 20. * t);
         float delta = max_amp * damping * sin(5. * t * (1. + 2. * dist) - PI);
@@ -175,15 +169,11 @@ function createGlobe() {
       varying vec2 vUv;
 
       void main() {
-        vec3 tex = texture2D(u_map_tex, vUv).rgb;
-        vec3 base = vec3(0.04, 0.72, 1.0);
-        vec3 glow = vec3(0.58, 0.96, 1.0);
-        vec3 color = mix(base, glow, tex.r * 0.65);
-
-        color -= .12 * length(gl_PointCoord.xy - vec2(.5));
-        float dot = 1. - smoothstep(.30, .42, length(gl_PointCoord.xy - vec2(.5)));
-        if (dot < 0.42) discard;
-
+        vec3 color = texture2D(u_map_tex, vUv).rgb;
+        color = mix(vec3(0.05, 0.48, 1.0), color, 0.28);
+        color -= .15 * length(gl_PointCoord.xy - vec2(.5));
+        float dot = 1. - smoothstep(.32, .42, length(gl_PointCoord.xy - vec2(.5)));
+        if (dot < 0.45) discard;
         gl_FragColor = vec4(color, dot * vOpacity);
       }
     `,
@@ -202,9 +192,9 @@ function createGlobe() {
 
 function createPointer() {
   pointer = new THREE.Mesh(
-    new THREE.SphereGeometry(0.024, 18, 18),
+    new THREE.SphereGeometry(0.026, 18, 18),
     new THREE.MeshBasicMaterial({
-      color: 0x8ffcff,
+      color: 0x52c7ff,
       transparent: true,
       opacity: 0
     })
@@ -213,30 +203,31 @@ function createPointer() {
 }
 
 function createTechLines() {
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 36; i++) {
     const dir = new THREE.Vector3(
       (Math.random() - 0.5) * 2,
       (Math.random() - 0.5) * 2,
       (Math.random() - 0.5) * 2
     ).normalize();
 
-    const start = dir.clone().multiplyScalar(1.06);
-    const end = dir.clone().multiplyScalar(1.2 + Math.random() * 0.22);
+    const start = dir.clone().multiplyScalar(1.05);
+    const end = dir.clone().multiplyScalar(1.18 + Math.random() * 0.18);
 
     const geometry = new THREE.BufferGeometry().setFromPoints([start, end]);
     const material = new THREE.LineBasicMaterial({
       color: new THREE.Color(
-        0.18 + Math.random() * 0.08,
-        0.75 + Math.random() * 0.2,
-        1
+        0.2 + Math.random() * 0.2,
+        0.65 + Math.random() * 0.25,
+        1.0
       ),
       transparent: true,
-      opacity: 0.08 + Math.random() * 0.18
+      opacity: 0.18 + Math.random() * 0.25
     });
 
     const line = new THREE.Line(geometry, material);
     line.userData = {
-      speed: 0.35 + Math.random() * 0.8,
+      baseScale: 1,
+      speed: 0.4 + Math.random() * 1.2,
       offset: Math.random() * Math.PI * 2
     };
 
@@ -293,9 +284,9 @@ function animate() {
   mapMaterial.uniforms.u_time_since_click.value = t;
 
   techLines.forEach(line => {
-    const pulse = 1 + Math.sin(t * line.userData.speed + line.userData.offset) * 0.08;
+    const pulse = 1 + Math.sin(t * line.userData.speed + line.userData.offset) * 0.12;
     line.scale.setScalar(pulse);
-    line.material.opacity = 0.06 + (Math.sin(t * line.userData.speed + line.userData.offset) * 0.5 + 0.5) * 0.16;
+    line.material.opacity = 0.12 + (Math.sin(t * line.userData.speed + line.userData.offset) * 0.5 + 0.5) * 0.22;
   });
 
   ctx.clearRect(0, 0, 400, 400);
